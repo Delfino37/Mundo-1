@@ -1,441 +1,561 @@
 // ============================================================
-//  SPRITES — all drawn with Canvas 2D API, no external images
+//  SPRITES — True pixel art, only fillRect, no curves
+//  Virtual pixel = P (2x2 real pixels at 2x upscale)
 // ============================================================
 
 const Sprites = (() => {
 
+  const P = 2; // pixel size (world coords are 2x of virtual grid)
+
+  function px(ctx, gx, gy, color, ox, oy, w, h) {
+    ctx.fillStyle = color;
+    ctx.fillRect(ox + gx * P, oy + gy * P, (w || 1) * P, (h || 1) * P);
+  }
+
+  // ── Palette ────────────────────────────────────────────────
+  const C = {
+    skin:      '#c87848',
+    skinDark:  '#a05830',
+    skinShad:  '#7a3818',
+    hair:      '#2a1000',
+    hairMid:   '#3d1800',
+    cloth:     '#7a4010',
+    clothDark: '#4a2000',
+    belt:      '#3a1800',
+    club:      '#5a2e08',
+    stone:     '#888080',
+    stoneLt:   '#aaacac',
+    stoneDk:   '#505050',
+    white:     '#f0f0e0',
+    eye:       '#100808',
+    nose:      '#904030',
+    mouth:     '#601808',
+    // mammoth
+    mBody:     '#4a2e18',
+    mFur:      '#6a4028',
+    mFurLt:    '#8a5838',
+    mDark:     '#2a1808',
+    tusk:      '#e8d870',
+    tuskDk:    '#c0a840',
+    mEye:      '#100808',
+    mEar:      '#3a1a08',
+    // cave
+    rock:      '#686868',
+    rockLt:    '#909090',
+    rockDk:    '#404040',
+    caveBlack: '#080808',
+    caveFire:  '#c84000',
+    caveGlow:  '#ff8820',
+    // tree
+    trunk:     '#5c2e0c',
+    trunkLt:   '#7a4018',
+    leaf1:     '#1e4a10',
+    leaf2:     '#2a6018',
+    leaf3:     '#386820',
+    // rock deco
+    rk1:       '#686868',
+    rk2:       '#909090',
+    rk3:       '#484848',
+    // ground
+    gGrass:    '#4a8030',
+    gGrassLt:  '#5a9838',
+    gDirt:     '#7a4818',
+    gDirtDk:   '#5a3010',
+    gDirtMid:  '#6a4014',
+    // sky
+    skyTop:    '#1e3a7a',
+    skyMid:    '#4a6ab0',
+    skyHor:    '#b05c30',
+    // fire
+    fireYel:   '#ffd040',
+    fireOra:   '#ff8010',
+    fireRed:   '#cc2000',
+  };
+
   // ── Caveman ────────────────────────────────────────────────
-  function drawCaveman(ctx, x, y, dir, frame, jumping) {
+  // 16 wide × 24 tall virtual pixels → 32×48 world pixels
+  const CAVEMAN_FRAMES = [
+    // frame 0: stand / walk A
+    { lLegDY: 0, rLegDY: 0, lArmDY: 0, rArmDY: 0 },
+    { lLegDY: 2, rLegDY:-2, lArmDY:-1,rArmDY: 1 },
+    { lLegDY: 0, rLegDY: 0, lArmDY: 0, rArmDY: 0 },
+    { lLegDY:-2, rLegDY: 2, lArmDY: 1, rArmDY:-1 },
+  ];
+
+  function drawCaveman(ctx, wx, wy, dir, frame, jumping) {
     ctx.save();
-    // Flip for left direction
     if (dir === 'left') {
-      ctx.translate(x + 16, y);
+      ctx.translate(wx + 32, wy);
       ctx.scale(-1, 1);
-      ctx.translate(-16, 0);
+      ctx.translate(0, 0);
     } else {
-      ctx.translate(x, y);
+      ctx.translate(wx, wy);
     }
 
-    const f = frame % 4;
-    // Leg offsets for walk cycle
-    const legCycles = [
-      { lf: 0,  lb: 0  },
-      { lf: 6,  lb: -6 },
-      { lf: 0,  lb: 0  },
-      { lf: -6, lb: 6  },
-    ];
-    const lc = jumping ? { lf: -4, lb: 4 } : legCycles[f];
+    const f  = CAVEMAN_FRAMES[frame % 4];
+    const lL = jumping ? -3 : f.lLegDY;
+    const rL = jumping ? 3  : f.rLegDY;
+    const rA = jumping ? -3 : f.rArmDY;
 
-    // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.2)';
-    ctx.ellipse(16, 48, 12, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
+    const o = { x: 0, y: 0 };
+    const p = (gx, gy, color, w, h) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(gx * P, gy * P, (w||1)*P, (h||1)*P);
+    };
 
     // ── Legs ──
-    const skinCol  = '#c8855a';
-    const darkSkin = '#a0603a';
-    const clothCol = '#7a4a1e';
-    const hairCol  = '#3d1a00';
-
     // Left leg
-    ctx.fillStyle = skinCol;
-    ctx.fillRect(10, 32 + lc.lb, 7, 16);
+    for (let i = 0; i < 7; i++) p(4, 16 + i + lL, C.skin, 3);
+    p(3, 22 + lL, C.skinDark, 5); // foot
     // Right leg
-    ctx.fillRect(17, 32 + lc.lf, 7, 16);
-
-    // Feet
-    ctx.fillStyle = darkSkin;
-    ctx.fillRect(8,  44 + lc.lb, 9, 5);
-    ctx.fillRect(16, 44 + lc.lf, 9, 5);
+    for (let i = 0; i < 7; i++) p(8, 16 + i + rL, C.skin, 3);
+    p(7, 22 + rL, C.skinDark, 5); // foot
 
     // ── Loincloth ──
-    ctx.fillStyle = clothCol;
-    ctx.fillRect(8, 28, 18, 10);
-    // shading
-    ctx.fillStyle = '#5a3010';
-    ctx.fillRect(8, 34, 18, 4);
-    // belt
-    ctx.fillStyle = '#4a2008';
-    ctx.fillRect(7, 28, 20, 3);
+    p(3, 14, C.clothDark, 10, 2);
+    p(3, 16, C.cloth, 10, 3);
+    p(3, 13, C.belt,  10, 2);
+    // fringe
+    p(3, 18, C.clothDark, 2);
+    p(6, 18, C.clothDark, 2);
+    p(9, 18, C.clothDark, 2);
 
     // ── Torso ──
-    ctx.fillStyle = skinCol;
-    ctx.fillRect(9, 14, 16, 16);
-    // chest muscle lines
-    ctx.fillStyle = darkSkin;
-    ctx.fillRect(16, 16, 1, 8);
-    ctx.fillRect(11, 18, 4, 1);
-    ctx.fillRect(18, 18, 4, 1);
+    p(3,  7, C.skin, 10, 7);
+    // muscle shading
+    p(7,  8, C.skinDark, 1, 5);
+    p(4, 10, C.skinDark, 2);
+    p(9, 10, C.skinDark, 2);
+    p(4, 12, C.skinDark, 2);
+    p(9, 12, C.skinDark, 2);
 
-    // ── Arm (left – holding side) ──
-    const armSwing = jumping ? 0 : (f === 1 || f === 3 ? 4 : -4);
-    ctx.fillStyle = skinCol;
-    ctx.fillRect(4,  16 + armSwing, 6, 13);  // left arm
-    ctx.fillRect(23, 14 - armSwing, 6, 13);  // right arm (club arm)
+    // ── Arms ──
+    // Left arm
+    p(1,  8 + f.lArmDY, C.skin, 3, 5);
+    p(1, 12 + f.lArmDY, C.skinDark, 3); // hand
+    // Right arm (club arm)
+    p(11, 6 + rA, C.skin, 3, 6);
+    p(11,11 + rA, C.skinDark, 3); // hand
 
-    // ── Club (right hand) ──
-    const clubY = 22 - armSwing;
-    // handle
-    ctx.fillStyle = '#6b3a10';
-    ctx.fillRect(27, clubY - 12, 4, 18);
-    // stone head
-    ctx.fillStyle = '#8a8a8a';
-    ctx.fillRect(24, clubY - 20, 10, 10);
-    ctx.fillStyle = '#666';
-    ctx.fillRect(24, clubY - 20, 10, 3);
-    ctx.fillStyle = '#aaa';
-    ctx.fillRect(25, clubY - 19, 3, 2);
+    // ── Club ──
+    const cy = 1 + rA;
+    p(12, cy,     C.club,    2, 5); // handle
+    p(10, cy - 4, C.stone,   5, 4); // stone head
+    p(10, cy - 4, C.stoneLt, 2, 1); // stone highlight
+    p(13, cy - 4, C.stoneDk, 2, 1); // stone shadow
 
     // ── Neck ──
-    ctx.fillStyle = skinCol;
-    ctx.fillRect(13, 10, 8, 6);
+    p(6,  5, C.skin, 4, 3);
 
-    // ── Head ──
-    // Hair / shaggy mane first
-    ctx.fillStyle = hairCol;
-    ctx.fillRect(6,  2,  22, 12);
-    ctx.fillRect(4,  4,   4, 10);
-    ctx.fillRect(24, 4,   4, 10);
-    ctx.fillRect(8,  0,  18,  5);
-    // jagged hair
-    for (let i = 0; i < 6; i++) {
-      ctx.fillRect(6 + i * 3, 0, 2, i % 2 === 0 ? 3 : 5);
-    }
+    // ── Hair (back/sides) drawn before face ──
+    p(3,  0, C.hair, 10, 6); // top hair
+    p(1,  2, C.hair,  3, 6); // left side hair
+    p(12, 2, C.hair,  3, 6); // right side hair
+    // hair spikes
+    p(3,  0, C.hairMid, 2, 1);
+    p(6,  0, C.hairMid, 1, 2);
+    p(9,  0, C.hairMid, 2, 1);
+    p(12, 0, C.hair,    1, 1);
     // beard
-    ctx.fillRect(9, 16, 16, 6);
-    // sideburns
-    ctx.fillRect(6, 10, 4, 8);
-    ctx.fillRect(22, 10, 4, 8);
+    p(3, 12, C.hair, 10, 3);
+    p(3, 14, C.hair, 2);  // beard fringe
+    p(6, 14, C.hair, 2);
+    p(10, 14, C.hair,2);
 
-    // Face skin
-    ctx.fillStyle = skinCol;
-    ctx.fillRect(9, 5, 16, 12);
+    // ── Face ──
+    p(4,  3, C.skin, 8, 8);
+    // brow ridge
+    p(4,  3, C.skinDark, 8, 1);
+    // eyebrows (angry)
+    p(4,  2, C.hair, 3, 1);
+    p(9,  2, C.hair, 3, 1);
+    p(6,  1, C.hair, 1, 1);  // inner brow droop left
+    p(9,  1, C.hair, 1, 1);  // inner brow droop right
 
     // Eyes
-    ctx.fillStyle = '#1a0a00';
-    ctx.fillRect(11, 8, 3, 3);
-    ctx.fillRect(19, 8, 3, 3);
-    // eye shine
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(12, 8, 1, 1);
-    ctx.fillRect(20, 8, 1, 1);
+    p(5,  4, C.eye, 2, 2);
+    p(9,  4, C.eye, 2, 2);
+    p(5,  4, C.white, 1, 1); // shine
+    p(9,  4, C.white, 1, 1);
 
     // Nose
-    ctx.fillStyle = darkSkin;
-    ctx.fillRect(15, 12, 4, 3);
-    ctx.fillRect(14, 13, 1, 2);
-    ctx.fillRect(19, 13, 1, 2);
+    p(7,  7, C.nose, 2, 2);
+    p(6,  8, C.skinShad, 1);
+    p(9,  8, C.skinShad, 1);
 
     // Mouth
-    ctx.fillStyle = '#6b2a10';
-    ctx.fillRect(12, 16, 10, 2);
-
-    // Eyebrow (angry look)
-    ctx.fillStyle = hairCol;
-    ctx.fillRect(10, 6, 5, 2);
-    ctx.fillRect(18, 6, 5, 2);
-    // tilt inward
-    ctx.fillRect(14, 5, 2, 1);
-    ctx.fillRect(17, 5, 2, 1);
+    p(5, 10, C.mouth, 6, 1);
+    p(5, 11, C.mouth, 1);
+    p(10,11, C.mouth, 1);
 
     ctx.restore();
   }
 
   // ── Mammoth ────────────────────────────────────────────────
-  function drawMammoth(ctx, x, y, dir, frame) {
+  // 40 wide × 36 tall virtual pixels → 80×72 world pixels
+  function drawMammoth(ctx, wx, wy, dir, frame) {
     ctx.save();
     if (dir === 'left') {
-      ctx.translate(x + 80, y);
+      ctx.translate(wx + 80, wy);
       ctx.scale(-1, 1);
-      ctx.translate(-80, 0);
     } else {
-      ctx.translate(x, y);
+      ctx.translate(wx, wy);
     }
 
     const f = frame % 4;
-    const legSwing = [0, 6, 0, -6][f];
+    const lA = [0, 3, 0, -3][f]; // leg animation
+    const trunkY = [0, 1, 2, 1][f];
 
-    // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    ctx.ellipse(40, 72, 36, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const bodyCol  = '#5c3820';
-    const darkCol  = '#3a2010';
-    const furCol   = '#7a5030';
-    const tuskCol  = '#e8d890';
-
-    // ── Legs ──
-    ctx.fillStyle = bodyCol;
-    // back legs
-    ctx.fillRect(10, 46 - legSwing, 12, 28);
-    ctx.fillRect(28, 46 + legSwing, 12, 28);
-    // front legs
-    ctx.fillRect(50, 44 + legSwing, 12, 28);
-    ctx.fillRect(64, 44 - legSwing, 12, 28);
-    // hooves
-    ctx.fillStyle = darkCol;
-    ctx.fillRect(9,  70 - legSwing, 14, 5);
-    ctx.fillRect(27, 70 + legSwing, 14, 5);
-    ctx.fillRect(49, 70 + legSwing, 14, 5);
-    ctx.fillRect(63, 70 - legSwing, 14, 5);
+    const p = (gx, gy, color, w, h) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(gx * P, gy * P, (w||1)*P, (h||1)*P);
+    };
 
     // ── Body ──
-    ctx.fillStyle = bodyCol;
-    ctx.beginPath();
-    ctx.ellipse(45, 40, 38, 24, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Fur texture (darker stripes)
-    ctx.fillStyle = darkCol;
-    for (let i = 0; i < 5; i++) {
-      ctx.fillRect(14 + i * 12, 24 + (i % 2) * 4, 3, 20);
-    }
-    ctx.fillStyle = furCol;
-    for (let i = 0; i < 4; i++) {
-      ctx.fillRect(20 + i * 12, 28 + (i % 2) * 3, 5, 3);
-    }
+    p(5, 8,  C.mBody, 28, 20);
+    p(4, 10, C.mBody, 2,  14); // side indent
+    p(33,10, C.mBody, 2,  14);
 
     // ── Hump ──
-    ctx.fillStyle = furCol;
-    ctx.beginPath();
-    ctx.ellipse(48, 18, 18, 12, -0.2, 0, Math.PI * 2);
-    ctx.fill();
+    p(18, 2, C.mFur,  16, 10);
+    p(16, 4, C.mFur,  20, 8);
+    p(19, 1, C.mFurLt, 8, 2);
+
+    // ── Fur texture ──
+    p(8,  10, C.mFur,   4, 2);
+    p(14, 12, C.mFur,   4, 2);
+    p(20, 10, C.mFur,   4, 2);
+    p(26, 12, C.mFur,   4, 2);
+    p(10, 16, C.mDark,  3, 1);
+    p(18, 18, C.mDark,  3, 1);
+    p(24, 15, C.mDark,  3, 1);
+
+    // ── Legs (4) ──
+    p(7,  24 - lA, C.mBody, 5, 12);  // back-left
+    p(13, 24 + lA, C.mBody, 5, 12);  // back-right
+    p(22, 24 + lA, C.mBody, 5, 12);  // front-left
+    p(28, 24 - lA, C.mBody, 5, 12);  // front-right
+    // hooves
+    p(6,  34 - lA, C.mDark, 7, 3);
+    p(12, 34 + lA, C.mDark, 7, 3);
+    p(21, 34 + lA, C.mDark, 7, 3);
+    p(27, 34 - lA, C.mDark, 7, 3);
 
     // ── Tail ──
-    ctx.fillStyle = darkCol;
-    ctx.fillRect(6, 32, 4, 14);
-    ctx.fillRect(4, 44, 3, 6);
+    p(3, 14, C.mDark, 3, 8);
+    p(2, 20, C.mDark, 2, 4);
+    p(1, 23, C.mFur,  3, 3);
 
     // ── Head ──
-    ctx.fillStyle = bodyCol;
-    ctx.beginPath();
-    ctx.ellipse(74, 30, 16, 14, 0.3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // ── Trunk ──
-    const trunkSway = Math.sin(f * 1.5) * 3;
-    ctx.fillStyle = bodyCol;
-    ctx.fillRect(80, 36, 8, 6);
-    ctx.fillRect(82 + trunkSway, 42, 7, 8);
-    ctx.fillRect(80 + trunkSway, 50, 7, 8);
-    ctx.fillRect(82 + trunkSway * 0.5, 58, 6, 5);
-    // trunk tip
-    ctx.fillStyle = darkCol;
-    ctx.fillRect(81 + trunkSway * 0.5, 62, 7, 3);
-
-    // ── Tusks ──
-    ctx.fillStyle = tuskCol;
-    ctx.beginPath();
-    ctx.moveTo(82, 37);
-    ctx.quadraticCurveTo(96, 52, 78, 62);
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = tuskCol;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(82, 41);
-    ctx.quadraticCurveTo(98, 56, 74, 66);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#d4c070';
-    ctx.stroke();
-
-    // ── Eye ──
-    ctx.fillStyle = '#1a0a00';
-    ctx.fillRect(78, 24, 5, 5);
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(79, 25, 2, 2);
+    p(30,  6, C.mBody, 10, 12);
+    p(29,  8, C.mBody, 2, 8);
+    p(32,  5, C.mFur,  6, 4);
 
     // ── Ear ──
-    ctx.fillStyle = furCol;
-    ctx.beginPath();
-    ctx.ellipse(62, 20, 8, 10, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = darkCol;
-    ctx.beginPath();
-    ctx.ellipse(62, 20, 5, 7, -0.3, 0, Math.PI * 2);
-    ctx.fill();
+    p(26,  3, C.mFur, 6, 8);
+    p(27,  4, C.mEar, 4, 6);
+
+    // ── Eye ──
+    p(36,  8, C.mEye, 2, 2);
+    p(36,  8, C.white, 1, 1);
+
+    // ── Trunk ──
+    const ty = trunkY;
+    p(37, 16,    C.mBody, 4, 4);
+    p(36, 20+ty, C.mBody, 4, 4);
+    p(37, 24+ty, C.mBody, 3, 4);
+    p(36, 28+ty, C.mBody, 3, 3);
+    p(37, 31+ty, C.mDark, 3, 2); // tip
+
+    // ── Tusks ──
+    // tusk 1
+    p(37, 17, C.tusk,  2, 2);
+    p(38, 19, C.tusk,  2, 2);
+    p(39, 21, C.tusk,  2, 2);
+    p(38, 23, C.tusk,  2, 2);
+    p(36, 25, C.tusk,  2, 2);
+    p(35, 26, C.tuskDk,2, 1);
+    // tusk 2
+    p(37, 19, C.tuskDk,2, 2);
+    p(38, 21, C.tuskDk,2, 2);
+    p(39, 23, C.tuskDk,2, 2);
+    p(37, 25, C.tuskDk,2, 2);
 
     ctx.restore();
   }
 
   // ── Cave Entrance ──────────────────────────────────────────
-  function drawCave(ctx, x, y) {
+  // 64 wide × 56 tall virtual pixels → 128×112 world pixels
+  function drawCave(ctx, wx, wy) {
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(wx, wy);
 
-    // Rock formation around cave
-    const rocks = [
-      { x: 0,  y: 30, w: 25, h: 50 },
-      { x: 20, y: 10, w: 30, h: 70 },
-      { x: 45, y: 0,  w: 40, h: 80 },
-      { x: 80, y: 10, w: 30, h: 70 },
-      { x: 100, y:30, w: 25, h: 50 },
-    ];
+    const p = (gx, gy, color, w, h) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(gx * P, gy * P, (w||1)*P, (h||1)*P);
+    };
 
-    // Rock base
-    ctx.fillStyle = '#6a6a6a';
-    rocks.forEach(r => ctx.fillRect(r.x, r.y, r.w, r.h));
+    // Rock formation — left pillar
+    p(0,  12, C.rockDk, 12, 44);
+    p(1,  10, C.rock,   10, 44);
+    p(0,  8,  C.rock,   8,  6);
+    p(2,  6,  C.rockLt, 4,  2);
+    p(1,  10, C.rockLt, 3,  14);
 
-    // Rock shading
-    ctx.fillStyle = '#888';
-    ctx.fillRect(22, 12, 8, 35);
-    ctx.fillRect(48, 4,  10, 40);
-    ctx.fillRect(82, 12, 8, 35);
-    ctx.fillStyle = '#4a4a4a';
-    ctx.fillRect(18, 30, 5, 30);
-    ctx.fillRect(47, 20, 5, 30);
-    ctx.fillRect(100,30, 5, 25);
+    // Rock formation — center arch
+    p(10,  2, C.rockDk, 44, 14);
+    p(11,  3, C.rock,   42, 12);
+    p(14,  1, C.rockLt, 8,  2);
+    p(28,  0, C.rockLt, 8,  2);
+    p(14,  3, C.rock,   36, 10);
 
-    // Cave mouth (dark oval)
-    ctx.fillStyle = '#080808';
-    ctx.beginPath();
-    ctx.ellipse(63, 62, 32, 38, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Rock formation — right pillar
+    p(52, 12, C.rockDk, 12, 44);
+    p(53, 10, C.rock,   10, 44);
+    p(56,  8, C.rock,   8,  6);
+    p(57,  6, C.rockLt, 4,  2);
+    p(59,  10,C.rockLt, 3,  14);
 
-    // Cave inner glow (subtle orange)
-    const grd = ctx.createRadialGradient(63, 72, 5, 63, 72, 30);
-    grd.addColorStop(0, 'rgba(200,80,0,0.3)');
-    grd.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grd;
-    ctx.beginPath();
-    ctx.ellipse(63, 72, 28, 30, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Cave mouth — dark interior
+    // Outer dark
+    p(12, 12, C.caveBlack, 40, 44);
+    p(10, 16, C.caveBlack,  4, 36);
+    p(50, 16, C.caveBlack,  4, 36);
+    p(14,  8, C.caveBlack, 36, 6);
 
-    // Rock highlights
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    ctx.fillRect(25, 12, 6, 20);
-    ctx.fillRect(50, 4,  5, 18);
-    ctx.fillRect(83, 12, 5, 18);
+    // Cave glow (inner) — pixel fire glow
+    p(22, 36, C.caveFire, 20, 4);
+    p(20, 32, C.caveFire, 24, 6);
+    p(24, 28, C.caveGlow, 16, 6);
+    p(26, 24, C.caveGlow, 12, 6);
+    p(28, 20, '#ffcc40', 8,  5);
+    p(29, 16, '#fff080', 6,  5);
 
-    // "CAVERNA" sign above
-    ctx.fillStyle = '#c8a050';
-    ctx.font = 'bold 11px monospace';
+    // Stalactites
+    p(16,  14, C.rockDk, 4, 6);
+    p(18,  14, C.rock,   4, 8);
+    p(24,  14, C.rockDk, 3, 5);
+    p(34,  14, C.rockDk, 3, 5);
+    p(40,  14, C.rock,   4, 7);
+    p(44,  14, C.rockDk, 3, 4);
+
+    // Rock texture dots
+    p(2,  22, C.rockLt, 2);
+    p(2,  30, C.rockLt, 2);
+    p(2,  38, C.rockLt, 2);
+    p(58, 22, C.rockLt, 2);
+    p(58, 30, C.rockLt, 2);
+    p(58, 38, C.rockLt, 2);
+    p(14,  4, C.rockLt, 2);
+    p(24,  4, C.rockLt, 2);
+    p(40,  4, C.rockLt, 2);
+
+    // Objective label
+    ctx.fillStyle = '#ffd040';
+    ctx.font = 'bold 10px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('▼ CAVERNA', 63, -6);
+    ctx.fillText('▼ CAVERNA', 64, -6);
 
     ctx.restore();
   }
 
   // ── Tree ───────────────────────────────────────────────────
-  function drawTree(ctx, x, y, variant) {
+  // 18 wide × 42 tall virtual → 36×84 world pixels
+  function drawTree(ctx, wx, wy, variant) {
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(wx, wy);
 
-    const trunkColor  = variant === 1 ? '#5c3010' : '#6b3a18';
-    const leafColor1  = variant === 1 ? '#2d5a1a' : '#1e4010';
-    const leafColor2  = variant === 1 ? '#3d7a22' : '#2a5a18';
+    const p = (gx, gy, color, w, h) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(gx * P, gy * P, (w||1)*P, (h||1)*P);
+    };
+
+    const lc  = variant === 1 ? C.leaf1 : '#163a0a';
+    const lc2 = variant === 1 ? C.leaf2 : '#1e4e0e';
+    const lc3 = variant === 1 ? C.leaf3 : '#2a5e18';
+    const tc  = variant === 1 ? C.trunk : '#4a2208';
+    const tl  = variant === 1 ? C.trunkLt : '#643010';
 
     // Trunk
-    ctx.fillStyle = trunkColor;
-    ctx.fillRect(12, 40, 10, 36);
-    // trunk detail
-    ctx.fillStyle = variant === 1 ? '#7a4a20' : '#8a5028';
-    ctx.fillRect(14, 44, 3, 28);
-    ctx.fillRect(18, 50, 2, 20);
+    p(7, 24, tc,  4, 18);
+    p(8, 26, tl,  2, 14);
+    p(6, 36, tc,  2, 6);  // root left
+    p(10,36, tc,  2, 6);  // root right
 
-    // Root bumps
-    ctx.fillStyle = trunkColor;
-    ctx.fillRect(8,  68, 6, 8);
-    ctx.fillRect(20, 68, 6, 8);
+    // Canopy — layered pixel art
+    // bottom layer
+    p(2, 18, lc,  14, 8);
+    p(1, 20, lc,  16, 6);
+    p(0, 22, lc,  18, 4);
+    // mid layer
+    p(3, 11, lc2, 12, 9);
+    p(2, 13, lc2, 14, 7);
+    p(1, 15, lc2, 16, 5);
+    // top layer
+    p(5,  5, lc3, 8, 8);
+    p(4,  7, lc3, 10, 6);
+    p(6,  3, lc3, 6, 4);
+    // tip
+    p(7,  1, lc2, 4, 3);
+    p(8,  0, lc3, 2, 2);
 
-    // Leaves – layered circles/rects
-    ctx.fillStyle = leafColor1;
-    ctx.beginPath();
-    ctx.ellipse(17, 30, 18, 16, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(10, 38, 12, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(25, 38, 12, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(17, 16, 12, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Highlights
+    p(3, 12, '#4a8828', 3, 2);
+    p(5,  6, '#3a7020', 2, 2);
+    p(8,  3, '#5a9030', 2, 1);
 
-    ctx.fillStyle = leafColor2;
-    ctx.beginPath();
-    ctx.ellipse(17, 26, 14, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(17, 14, 9, 9, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Leaf highlights
-    ctx.fillStyle = 'rgba(100,200,50,0.15)';
-    ctx.beginPath();
-    ctx.ellipse(13, 24, 6, 5, -0.3, 0, Math.PI * 2);
-    ctx.fill();
+    // Trunk bark
+    p(7, 28, '#3a1808', 1, 4);
+    p(9, 32, '#3a1808', 1, 3);
 
     ctx.restore();
   }
 
-  // ── Rock cluster ───────────────────────────────────────────
-  function drawRock(ctx, x, y, size) {
+  // ── Rock decoration ────────────────────────────────────────
+  // 16 wide × 10 tall virtual → 32×20 world pixels
+  function drawRock(ctx, wx, wy, scale) {
     ctx.save();
-    ctx.translate(x, y);
-    const s = size || 1;
+    ctx.translate(wx, wy);
+    const s = scale || 1;
 
-    ctx.fillStyle = '#707070';
-    ctx.beginPath();
-    ctx.ellipse(10 * s, 8 * s, 12 * s, 8 * s, 0.2, 0, Math.PI * 2);
-    ctx.fill();
+    const p = (gx, gy, color, w, h) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(gx * P * s, gy * P * s, (w||1)*P*s, (h||1)*P*s);
+    };
 
-    ctx.fillStyle = '#888';
-    ctx.beginPath();
-    ctx.ellipse(18 * s, 6 * s, 8 * s, 6 * s, -0.3, 0, Math.PI * 2);
-    ctx.fill();
+    // Main rock
+    p(2,  2, C.rk3,  8, 7);
+    p(1,  3, C.rk1, 10, 5);
+    p(1,  4, C.rk2,  3, 3); // lit face
+    p(3,  2, C.rk2,  4, 2); // top lit
+    p(9,  5, C.rk3,  2, 3); // shadow side
 
-    ctx.fillStyle = '#5a5a5a';
-    ctx.beginPath();
-    ctx.ellipse(5 * s, 10 * s, 7 * s, 5 * s, 0.4, 0, Math.PI * 2);
-    ctx.fill();
+    // Small rock right
+    p(10, 4, C.rk3, 6, 5);
+    p(11, 3, C.rk1, 5, 4);
+    p(11, 3, C.rk2, 2, 2);
 
-    // Highlights
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    ctx.fillRect(7 * s, 4 * s, 5 * s, 3 * s);
-    ctx.fillRect(16 * s, 3 * s, 4 * s, 2 * s);
+    // Pebbles
+    p(0,  7, C.rk1,  2, 2);
+    p(13, 8, C.rk1,  2, 1);
 
     ctx.restore();
   }
 
   // ── Ground tile ────────────────────────────────────────────
   function drawGroundTile(ctx, x, y, type) {
+    const TW = 32, TH = 32;
     if (type === 'surface') {
-      // Grass-dirt surface
-      ctx.fillStyle = '#8b5c1e';
-      ctx.fillRect(x, y, 32, 32);
-      ctx.fillStyle = '#5a8a30';
-      ctx.fillRect(x, y, 32, 8);
-      ctx.fillStyle = '#4a7020';
-      ctx.fillRect(x, y + 2, 32, 3);
-      // dirt detail
-      ctx.fillStyle = '#7a4a10';
-      ctx.fillRect(x + 4,  y + 12, 6, 3);
-      ctx.fillRect(x + 18, y + 18, 5, 2);
+      // Grass top
+      ctx.fillStyle = C.gGrass;
+      ctx.fillRect(x, y, TW, 8);
+      ctx.fillStyle = C.gGrassLt;
+      ctx.fillRect(x, y, TW, 3);
+      ctx.fillStyle = '#386018';
+      ctx.fillRect(x, y + 3, TW, 2);
+      // Dithered grass edge
+      for (let i = 0; i < 16; i++) {
+        ctx.fillStyle = i % 2 === 0 ? C.gGrass : C.gDirt;
+        ctx.fillRect(x + i * 2, y + 6, 2, 2);
+      }
+      // Dirt body
+      ctx.fillStyle = C.gDirt;
+      ctx.fillRect(x, y + 8, TW, TH - 8);
+      // Dirt pixels
+      ctx.fillStyle = C.gDirtDk;
+      ctx.fillRect(x + 4,  y + 12, 4, 2);
+      ctx.fillRect(x + 18, y + 20, 4, 2);
+      ctx.fillRect(x + 10, y + 26, 3, 2);
+      ctx.fillStyle = C.gDirtMid;
+      ctx.fillRect(x + 12, y + 16, 6, 2);
+      ctx.fillRect(x + 2,  y + 24, 5, 2);
     } else {
-      ctx.fillStyle = '#6b3d0e';
-      ctx.fillRect(x, y, 32, 32);
-      ctx.fillStyle = '#5a3008';
-      ctx.fillRect(x + 2, y + 4, 8, 3);
-      ctx.fillRect(x + 16, y + 16, 7, 3);
+      ctx.fillStyle = C.gDirtDk;
+      ctx.fillRect(x, y, TW, TH);
+      ctx.fillStyle = C.gDirt;
+      ctx.fillRect(x + 2, y + 4, 4, 2);
+      ctx.fillRect(x + 14, y + 14, 5, 2);
+      ctx.fillRect(x + 8, y + 22, 4, 2);
+      ctx.fillStyle = C.gDirtMid;
+      ctx.fillRect(x + 20, y + 8, 6, 2);
     }
   }
 
-  // ── Particles / Fire ───────────────────────────────────────
-  function drawFire(ctx, x, y, t) {
-    const flicker = Math.sin(t * 0.1) * 3;
-    // fire glow
-    const grd = ctx.createRadialGradient(x, y, 1, x, y - 8, 16);
-    grd.addColorStop(0, 'rgba(255,200,50,0.9)');
-    grd.addColorStop(0.5,'rgba(255,80,0,0.5)');
-    grd.addColorStop(1, 'rgba(200,0,0,0)');
-    ctx.fillStyle = grd;
-    ctx.beginPath();
-    ctx.ellipse(x, y - 4, 12 + flicker, 18 + flicker, 0, 0, Math.PI * 2);
-    ctx.fill();
+  // ── Campfire ───────────────────────────────────────────────
+  function drawFire(ctx, wx, wy, tick) {
+    ctx.save();
+    ctx.translate(wx, wy);
+
+    const p = (gx, gy, color, w, h) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(gx * P, gy * P, (w||1)*P, (h||1)*P);
+    };
+
+    const flicker = Math.floor(tick / 4) % 3;
+
+    // Logs
+    p(-4, 2, '#5c2a00', 8, 2);
+    p(-3, 1, '#3a1800', 6, 2);
+    // Ember
+    p(-1, 1, '#ff6010', 2, 1);
+    p(0,  0, '#ffcc00', 1, 1);
+
+    // Fire layers
+    const fireFrames = [
+      [ // frame 0
+        { x:-2, y:-7, w:4, c: C.fireYel },
+        { x:-3, y:-5, w:6, c: C.fireOra },
+        { x:-2, y:-3, w:4, c: C.fireRed },
+        { x:-1, y:-8, w:2, c: '#fff080' },
+      ],
+      [ // frame 1
+        { x:-2, y:-8, w:4, c: C.fireYel },
+        { x:-4, y:-5, w:7, c: C.fireOra },
+        { x:-3, y:-3, w:5, c: C.fireRed },
+        { x:-1, y:-9, w:2, c: '#fff080' },
+      ],
+      [ // frame 2
+        { x:-3, y:-7, w:5, c: C.fireYel },
+        { x:-3, y:-5, w:6, c: C.fireOra },
+        { x:-2, y:-3, w:4, c: C.fireRed },
+        { x: 0, y:-8, w:2, c: '#fff080' },
+      ],
+    ];
+
+    fireFrames[flicker].forEach(f => {
+      p(f.x, f.y, f.c, f.w, 2);
+    });
+
+    // Glow (semi-transparent orange block)
+    ctx.fillStyle = 'rgba(255,100,0,0.12)';
+    ctx.fillRect(-14, -18, 28, 24);
+
+    ctx.restore();
   }
 
-  return { drawCaveman, drawMammoth, drawCave, drawTree, drawRock, drawGroundTile, drawFire };
+  // ── Star ───────────────────────────────────────────────────
+  function drawStars(ctx, camX, canvasW, canvasH, tick) {
+    const stars = [
+      {x:40,y:30},{x:120,y:18},{x:200,y:40},{x:280,y:22},{x:360,y:35},
+      {x:440,y:15},{x:520,y:42},{x:600,y:28},{x:680,y:18},{x:760,y:36},
+      {x:80,y:55},{x:180,y:60},{x:320,y:50},{x:480,y:58},{x:640,y:52},
+    ];
+    stars.forEach((s, i) => {
+      const blink = Math.floor((tick + i * 7) / 20) % 2;
+      ctx.fillStyle = blink ? '#ffffff' : '#c0c8e0';
+      const sx = (s.x - camX * 0.02 + canvasW * 2) % canvasW;
+      ctx.fillRect(sx, s.y, 2, 2);
+    });
+  }
+
+  return {
+    drawCaveman,
+    drawMammoth,
+    drawCave,
+    drawTree,
+    drawRock,
+    drawGroundTile,
+    drawFire,
+    drawStars,
+  };
 })();
